@@ -25,3 +25,10 @@ _inbox/
 # Python 编译缓存
 __pycache__/
 *.pyc
+
+# 文字稿整理本地产物（合集/检索器/清洗稿，不入库站点）
+_clean_transcripts/
+tools/build_collection.py
+tools/build_html_reader.py
+tools/clean_transcripts.py
+data/collection_index.json

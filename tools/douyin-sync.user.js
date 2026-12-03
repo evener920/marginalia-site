@@ -175,18 +175,50 @@
       if (known) { var before = entries.length; entries = entries.filter(function (e) { return !known.has(e.id); }); skippedKnown = before - entries.length; }
       entries.forEach(function (e, i) { e.idx = i; });
 
-      // 没有任何可同步内容
+      // 完整同步：把抖音真实收藏顺序（order 按 DOM 从上到下）整体重写 fav_order。
+      // 关键：即使没有新增视频也要执行——否则收藏都已在册时点「完整同步」只提示没新内容，
+      // 顺序永远不更新（这正是之前点了没变化的原因）。
+      function doReorder() {
+        if (!(isFull && order.length)) return Promise.resolve(null);
+        setStatus('正在按抖音真实收藏顺序重排…');
+        return gmFetch(W + '/reorder?t=mg-reorder-7f3a', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: order }),
+        }).then(function (rr) {
+          var dd = rr.data || {};
+          if (dd.status === 'ok') {
+            setStatus('✅ 顺序已按抖音收藏重排（共 ' + (dd.total || '') + ' 条），刷新视频页即生效');
+          } else {
+            setStatus('顺序重排返回：' + (dd.status || '未知') + '（可稍后重试完整同步）');
+          }
+          return dd;
+        }).catch(function (e) {
+          setStatus('顺序重排失败：' + e.message + '（可稍后重试完整同步）');
+          return null;
+        });
+      }
+
+      // 没有任何可同步内容——完整同步仍要做重排
       if (entries.length === 0) {
-        if (skippedKnown > 0) {
-          var msg0 = '✅ 没有新内容\n\n已自动跳过 ' + skippedKnown + ' 条已收录的视频。\n收藏夹有新增时，再点我同步即可。';
-          setStatus('没有新内容（已自动跳过 ' + skippedKnown + ' 条已收录）。收藏有更新时点我再同步。');
-          alert(msg0);
-        } else {
-          var msg1 = '⚠️ 没找到视频\n\n请在抖音「收藏列表页」或「单个视频页」使用本按钮。';
-          setStatus('没找到视频。请在抖音收藏列表页或单个视频页使用。');
-          alert(msg1);
-        }
-        restoreBtn(); closeBar(5000); return;
+        doReorder().then(function (dd) {
+          if (skippedKnown > 0) {
+            var reordered = dd && dd.status === 'ok';
+            var msg0 = '✅ 没有新内容\n\n已自动跳过 ' + skippedKnown + ' 条已收录的视频。\n' +
+              (reordered ? ('顺序已按抖音收藏重排（共 ' + dd.total + ' 条），刷新视频页即生效。\n') : '') +
+              '收藏夹有新增时，再点我同步即可。';
+            setStatus(reordered
+              ? ('没有新内容，顺序已按抖音收藏重排（共 ' + dd.total + ' 条）。')
+              : '没有新内容（已自动跳过 ' + skippedKnown + ' 条已收录）。');
+            alert(msg0);
+          } else {
+            var msg1 = '⚠️ 没找到视频\n\n请在抖音「收藏列表页」或「单个视频页」使用本按钮。';
+            setStatus('没找到视频。请在抖音收藏列表页或单个视频页使用。');
+            alert(msg1);
+          }
+          restoreBtn(); closeBar(6000);
+        });
+        return;
       }
 
       // 有内容，推送
@@ -207,29 +239,17 @@
           (updated ? ('• 更新顺序/封面：' + updated + ' 条\n') : '') +
           '\n接下来会自动发生：\n' +
           '1. 视频页约 1–3 分钟上线（Worker 后台建页并部署）\n' +
-          '2. 文字稿由守护进程在几分钟内自动转写并回填，无需再操作' +
-          (isFull ? '\n3. 已按抖音真实收藏顺序整体重排，刷新即生效' : '');
+          '2. 文字稿由守护进程在几分钟内自动转写并回填，无需再操作';
         setStatus('已接收 ' + queued + ' 条（跳过 ' + (skippedKnown + skipped) + ' 条已收录），视频页约 1-3 分钟上线，文字稿自动回填');
         // 完整同步：额外把抖音真实收藏顺序（order 按 DOM 从上到下）回传，整体重排 fav_order
-        var reorderPromise = Promise.resolve();
-        if (isFull && order.length) {
-          setStatus('已接收 ' + queued + ' 条，正在按抖音真实收藏顺序重排…');
-          reorderPromise = gmFetch(W + '/reorder?t=mg-reorder-7f3a', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ids: order }),
-          }).then(function (rr) {
-            var dd = rr.data || {};
-            if (dd.status === 'ok') {
-              setStatus('✅ 完整同步 + 顺序重排完成（共 ' + (dd.total || '') + ' 条已按抖音收藏顺序）');
-            } else {
-              setStatus('同步完成，但顺序重排返回：' + (dd.status || '未知') + '（可稍后重试完整同步）');
-            }
-          }).catch(function (e) {
-            setStatus('同步完成，但顺序重排失败：' + e.message + '（可稍后重试完整同步）');
-          });
-        }
-        return reorderPromise.then(function () { alert(summary); });
+        return doReorder().then(function (dd) {
+          if (dd && dd.status === 'ok') {
+            summary += '\n3. 已按抖音真实收藏顺序整体重排（共 ' + dd.total + ' 条），刷新即生效';
+          } else if (isFull) {
+            summary += '\n3. ⚠️ 顺序重排未完成，请稍后再点一次完整同步';
+          }
+          alert(summary);
+        });
       }).catch(function (e) {
         var msgErr = '❌ 同步失败\n\n' + e.message + '\n\n请稍后重试；若持续失败，可能是网络环境限制了对外请求。';
         setStatus('同步失败：' + e.message);
