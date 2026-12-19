@@ -9,3 +9,8 @@ poster: https://p3-pc-sign.douyinpic.com/tos-cn-i-0813c001/owsAQfDDAGIHnAAAs1wIe
 ---
 
 （正文可选：可在此写几句推荐语、金句摘录等。）
+<!-- transcript-block -->
+<details class="transcript">
+  <summary>Transcript · 文字稿</summary>
+  <div class="transcript-text">你记住最顶级的心态就是落子无悔，你不可能每一步都正确选错了就选错了，不要责备当时的自己。我们不能站在现在的高度去批判当时的自己，你尽管努力倘若事与愿违，相信另有天意。</div>
+</details>
