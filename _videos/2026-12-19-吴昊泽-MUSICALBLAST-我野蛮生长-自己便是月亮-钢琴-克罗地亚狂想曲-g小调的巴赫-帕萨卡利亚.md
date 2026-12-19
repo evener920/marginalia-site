@@ -9,3 +9,8 @@ poster: https://p9-pc-sign.douyinpic.com/tos-cn-i-0813c001/o4MbAGAbIEWNzEQNq87yB
 ---
 
 （正文可选：可在此写几句推荐语、金句摘录等。）
+<!-- transcript-block -->
+<details class="transcript">
+  <summary>Transcript · 文字稿</summary>
+  <div class="transcript-text">不啦啦。</div>
+</details>
